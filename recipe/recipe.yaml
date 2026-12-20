@@ -17,8 +17,6 @@ source:
     # https://github.com/numactl/numactl/issues/163
     # https://github.com/numactl/numactl/issues/164
     - skip_failing_tests.patch
-    - if: ppc64le
-      then: fix_ppc64le_set_mempolicy_home_node.patch
 
 build:
   number: 0
@@ -102,10 +100,9 @@ outputs:
       run_exports:
         - ${{ pin_subpackage('libnuma', upper_bound='x') }}
     tests:
-      - if: not aarch64 and not ppc64le and not riscv64
-        then:
-          - script:
-              - numactl --show
+      # --show exits 1 on CI runners without NUMA; --version needs none
+      - script:
+          - test "$(numactl --version)" = "${{ version }}"
       - package_contents:
           strict: true
           bin:
