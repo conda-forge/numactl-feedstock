@@ -8,11 +8,12 @@ source:
   url: https://github.com/numactl/numactl/releases/download/v{{ version }}/numactl-{{ version }}.tar.gz
   sha256: f2672a0381cb59196e9c246bf8bcc43d5568bc457700a697f1a1df762b9af884
   patches:
-    # These tests require NUMA topology that is unavailable in some CI environments.
+    # These tests require NUMA topology, which the CI runners on every
+    # architecture now lack ("no numa support in kernel").
     # https://github.com/conda-forge/numactl-feedstock/pull/1#issuecomment-1425000697
     # https://github.com/numactl/numactl/issues/163
     # https://github.com/numactl/numactl/issues/164
-    - skip_failing_tests.patch  # [aarch64 or ppc64le or riscv64]
+    - skip_failing_tests.patch
     - fix_ppc64le_set_mempolicy_home_node.patch  # [ppc64le]
 
 build:
