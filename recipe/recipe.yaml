@@ -1,0 +1,142 @@
+schema_version: 1
+
+context:
+  version: "2.0.19"
+
+recipe:
+  name: libnuma-split
+  version: ${{ version }}
+
+source:
+  url: https://github.com/numactl/numactl/releases/download/v${{ version }}/numactl-${{ version }}.tar.gz
+  sha256: f2672a0381cb59196e9c246bf8bcc43d5568bc457700a697f1a1df762b9af884
+  patches:
+    # These tests require NUMA topology, which the CI runners on every
+    # architecture now lack ("no numa support in kernel").
+    # https://github.com/conda-forge/numactl-feedstock/pull/1#issuecomment-1425000697
+    # https://github.com/numactl/numactl/issues/163
+    # https://github.com/numactl/numactl/issues/164
+    - skip_failing_tests.patch
+    - if: ppc64le
+      then: fix_ppc64le_set_mempolicy_home_node.patch
+
+build:
+  number: 0
+  skip: not linux
+
+outputs:
+  - staging:
+      name: numactl-build
+    build:
+      script: build.sh
+    requirements:
+      build:
+        - automake
+        - autoconf
+        - coreutils
+        - grep
+        - libtool
+        - sed
+        - if: unix
+          then: gnuconfig
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - make
+
+  - package:
+      name: libnuma
+    inherit: numactl-build
+    build:
+      script: install-libnuma.sh
+    requirements:
+      build:
+        - automake
+        - autoconf
+        - coreutils
+        - grep
+        - libtool
+        - sed
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - make
+      run_exports:
+        - ${{ pin_subpackage('libnuma', upper_bound='x') }}
+    tests:
+      - script:
+          - test -f $PREFIX/lib/libnuma.so
+          - test ! -f $PREFIX/lib/libnuma.a
+          - test -f $PREFIX/lib/pkgconfig/numa.pc
+      - package_contents:
+          strict: true
+          lib:
+            - numa
+          include:
+            - numa.h
+            - numacompat1.h
+            - numaif.h
+          files:
+            - include/numa*.h
+            - lib/libnuma.so*
+            - lib/pkgconfig/numa.pc
+
+  - package:
+      name: numactl
+    inherit: numactl-build
+    build:
+      script: install-numactl.sh
+    requirements:
+      build:
+        - automake
+        - autoconf
+        - coreutils
+        - grep
+        - libtool
+        - sed
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - make
+      host:
+        - libnuma
+      run:
+        - ${{ pin_subpackage('libnuma', exact=True) }}
+      run_exports:
+        - ${{ pin_subpackage('libnuma', upper_bound='x') }}
+    tests:
+      - if: not aarch64 and not ppc64le and not riscv64
+        then:
+          - script:
+              - numactl --show
+      - package_contents:
+          strict: true
+          bin:
+            - memhog
+            - migratepages
+            - migspeed
+            - numactl
+            - numademo
+            - numastat
+          files:
+            - bin/*
+            - share/man/man*/*
+    about:
+      license: GPL-2.0-only
+      license_file: LICENSE.GPL2
+
+about:
+  summary: NUMA support for Linux
+  description: |
+    Simple NUMA policy support. It consists of a numactl program to run other
+    programs with a specific NUMA policy and a libnuma shared library
+    ("NUMA API") to set NUMA policy in applications.
+  license: LGPL-2.1-only
+  license_file: LICENSE.LGPL2.1
+  homepage: https://github.com/numactl/numactl
+  repository: https://github.com/numactl/numactl
+  documentation: https://linux.die.net/man/8/numactl
+
+extra:
+  feedstock-name: numactl
+  recipe-maintainers:
+    - kkraus14
+    - chrisburr
+    - zklaus
